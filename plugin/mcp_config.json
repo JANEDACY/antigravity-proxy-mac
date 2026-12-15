@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "usage_proxy": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/server.mjs"
+      ]
+    }
+  }
+}

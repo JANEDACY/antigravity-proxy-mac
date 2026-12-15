@@ -1,0 +1,18 @@
+{
+  "name": "antigravity-proxy",
+  "displayName": "View Usage & Proxy",
+  "description": "Embedded real-time Token & Prompt Cache usage monitor plus non-TUN proxy control panel for Antigravity on macOS.",
+  "version": "1.0.0",
+  "author": {
+    "name": "JANEDACY",
+    "url": "https://github.com/JANEDACY"
+  },
+  "homepage": "https://github.com/JANEDACY/antigravity-proxy-mac",
+  "repository": "https://github.com/JANEDACY/antigravity-proxy-mac",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 View Usage 侧边栏查看当前会话 Token 与缓存命中率",
+    "查看今日和近 7 天的输入、命中缓存与输出 Token 统计",
+    "检测当前本地代理端口连通性与出口 IP"
+  ]
+}

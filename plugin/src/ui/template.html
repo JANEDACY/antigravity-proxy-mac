@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>View Usage & Proxy</title>
+  <style>
+    :root {
+      --bg-1: var(--color-background-primary, #ffffff);
+      --bg-2: var(--color-background-secondary, #f5f7fa);
+      --bg-3: var(--color-background-tertiary, #eef1f6);
+      --fg-1: var(--color-text-primary, #111827);
+      --fg-2: var(--color-text-secondary, #6b7280);
+      --border: var(--color-border-primary, rgba(128, 128, 128, 0.22));
+      --accent: var(--color-text-info, #2563eb);
+      --ok: var(--color-text-success, #16a34a);
+      --warn: var(--color-text-warning, #d97706);
+      --err: var(--color-text-danger, #dc2626);
+      --purple: #7c3aed;
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif);
+    }
+
+    html[data-theme="dark"] {
+      --bg-1: var(--color-background-primary, #111318);
+      --bg-2: var(--color-background-secondary, #1a1d24);
+      --bg-3: var(--color-background-tertiary, #232732);
+      --fg-1: var(--color-text-primary, #f3f4f6);
+      --fg-2: var(--color-text-secondary, #9ca3af);
+      --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+      --accent: var(--color-text-info, #60a5fa);
+      --ok: var(--color-text-success, #4ade80);
+      --warn: var(--color-text-warning, #fbbf24);
+      --err: var(--color-text-danger, #f87171);
+      --purple: #a78bfa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-family: var(--font);
+      font-size: 12.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Always-visible sticky live strip */
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px 8px;
+      backdrop-filter: blur(8px);
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+      animation: pulse 2s infinite;
+    }
+    .live-dot.paused {
+      background: var(--fg-2);
+      animation: none;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+      70% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--bg-1);
+      color: var(--fg-1);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      color: var(--fg-1);
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover { background: var(--bg-3); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .live-strip {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .strip-item {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .strip-label {
+      font-size: 10px;
+      color: var(--fg-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .strip-val {
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .main {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .range-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .pill {
+      border: none;
+      background: transparent;
+      color: var(--fg-2);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-weight: 600;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+    }
+
+    .card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .kpi-title {
+      font-size: 11px;
+      color: var(--fg-2);
+      margin-bottom: 4px;
+    }
+    .kpi-num {
+      font-size: 19px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 10.5px;
+      color: var(--fg-2);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-3);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    select, input[type="text"], input[type="number"], input[type="password"] {
+      width: 100%;
+      background: var(--bg-1);
+      color: var(--fg-1);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      text-align: left;
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      color: var(--fg-2);
+      font-weight: 600;
+      font-size: 10.5px;
+    }
+    td.num, th.num { text-align: right; }
+
+    .ok { color: var(--ok); }
+    .accent { color: var(--accent); }
+    .purple { color: var(--purple); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+    .muted { color: var(--fg-2); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px;
+    }
+    .field label {
+      display: block;
+      font-size: 10.5px;
+      color: var(--fg-2);
+      margin-bottom: 3px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      margin: 4px 0;
+    }
+
+    .port-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--bg-1);
+      color: var(--fg-1);
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.active {
+      border-color: var(--ok);
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .endpoint-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+    }
+    .endpoint-row:last-child { border-bottom: none; }
+
+    .log-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .log-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 6px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .hidden { display: none !important; }
+    .banner {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-3);
+      font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="sticky-header">
+      <div class="top-row">
+        <div class="brand">
+          <span id="live-dot" class="live-dot" title="每 2.5 秒自动刷新"></span>
+          <span>View Usage</span>
+        </div>
+        <div class="controls">
+          <div class="tabs">
+            <button id="tab-usage" class="tab-btn active" type="button">Usage</button>
+            <button id="tab-proxy" class="tab-btn" type="button">Proxy &amp; Logs</button>
+          </div>
+          <button id="btn-auto" class="btn" type="button" title="暂停或恢复自动刷新">实时 2.5s</button>
+          <button id="btn-refresh" class="btn" type="button" title="立即刷新">刷新</button>
+        </div>
+      </div>
+
+      <div class="live-strip" title="当前最新活跃会话实时汇总">
+        <div class="strip-item">
+          <span class="strip-label">活跃输入</span>
+          <span id="strip-input" class="strip-val">-</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">命中缓存</span>
+          <span id="strip-cache" class="strip-val ok">-</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">命中率</span>
+          <span id="strip-rate" class="strip-val accent">-</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">输出 Token</span>
+          <span id="strip-output" class="strip-val purple">-</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- TAB 1: VIEW USAGE -->
+      <section id="panel-usage">
+        <div class="range-bar">
+          <div class="pill-group" id="range-pills">
+            <button class="pill active" data-range="current" type="button">当前会话</button>
+            <button class="pill" data-range="today" type="button">今日</button>
+            <button class="pill" data-range="7d" type="button">近 7 天</button>
+            <button class="pill" data-range="all" type="button">全部</button>
+          </div>
+          <span id="scan-time" class="muted" style="font-size: 11px;">-</span>
+        </div>
+
+        <div class="kpi-grid" style="margin-top: 10px;">
+          <div class="card">
+            <div class="kpi-title">总输入 Token</div>
+            <div id="kpi-total-in" class="kpi-num">-</div>
+            <div id="kpi-uncached" class="kpi-sub">新增未缓存: -</div>
+          </div>
+          <div class="card">
+            <div class="kpi-title">命中缓存 (Cache Read)</div>
+            <div id="kpi-cache" class="kpi-num ok">-</div>
+            <div id="kpi-cache-exact" class="kpi-sub">精确值: -</div>
+          </div>
+          <div class="card">
+            <div class="kpi-title">缓存命中率</div>
+            <div id="kpi-rate" class="kpi-num accent">-</div>
+            <div class="progress-track">
+              <div id="kpi-rate-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="kpi-title">输出 Token (Output)</div>
+            <div id="kpi-output" class="kpi-num purple">-</div>
+            <div id="kpi-steps" class="kpi-sub">共 - 次调用</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 10px;">
+          <div class="section-title">
+            <span>按模型统计</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>模型</th>
+                  <th class="num">步数</th>
+                  <th class="num">新增输入</th>
+                  <th class="num">命中缓存</th>
+                  <th class="num">命中率</th>
+                  <th class="num">输出</th>
+                </tr>
+              </thead>
+              <tbody id="model-tbody">
+                <tr><td colspan="6" class="muted">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 10px;">
+          <div class="section-title">
+            <span>会话调用明细（最新在前）</span>
+            <span id="conv-meta" class="muted" style="font-weight: 400; font-size: 11px;"></span>
+          </div>
+          <select id="conv-select"></select>
+          <div class="table-wrap" style="margin-top: 8px; max-height: 290px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>Step</th>
+                  <th>模型</th>
+                  <th class="num">新增输入</th>
+                  <th class="num">命中缓存</th>
+                  <th class="num">命中率</th>
+                  <th class="num">输出</th>
+                </tr>
+              </thead>
+              <tbody id="steps-tbody">
+                <tr><td colspan="7" class="muted">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PROXY & LOGS -->
+      <section id="panel-proxy" class="hidden">
+        <div class="card">
+          <div class="section-title">
+            <span>免 TUN 代理与 Runtime 状态</span>
+            <button id="btn-sync-runtime" class="btn" type="button">同步 / 重签 Runtime</button>
+          </div>
+          <div id="runtime-summary" style="font-size: 11.5px;">加载中...</div>
+          <div id="sync-output" class="banner hidden" style="margin-top: 8px;"></div>
+        </div>
+
+        <div class="card" style="margin-top: 10px;">
+          <div class="section-title">
+            <span>连通性与端口探测</span>
+            <div style="display: flex; gap: 6px;">
+              <button id="btn-scan-ports" class="btn" type="button">扫描本地端口</button>
+              <button id="btn-check-conn" class="btn primary" type="button">检测出口 IP 与连通性</button>
+            </div>
+          </div>
+          <div id="ports-area" class="port-chips"></div>
+          <div id="conn-area" style="margin-top: 8px;"></div>
+        </div>
+
+        <div class="card" style="margin-top: 10px;">
+          <div class="section-title">
+            <span>代理配置（保存后 1 秒内热生效）</span>
+            <button id="btn-save-cfg" class="btn primary" type="button">保存配置</button>
+          </div>
+          <div class="check-row">
+            <input id="cfg-enabled" type="checkbox" />
+            <label for="cfg-enabled">启用透明代理注入</label>
+            <input id="cfg-fakeip" type="checkbox" style="margin-left: 12px;" />
+            <label for="cfg-fakeip">启用跨进程 FakeIP</label>
+          </div>
+          <div class="form-grid" style="margin-top: 6px;">
+            <div class="field">
+              <label>协议</label>
+              <select id="cfg-type">
+                <option value="socks5">SOCKS5</option>
+                <option value="http">HTTP / HTTPS</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>地址 (Host)</label>
+              <input id="cfg-host" type="text" placeholder="127.0.0.1" />
+            </div>
+            <div class="field">
+              <label>端口 (Port)</label>
+              <input id="cfg-port" type="number" placeholder="12002" />
+            </div>
+            <div class="field">
+              <label>超时 (ms)</label>
+              <input id="cfg-timeout" type="number" placeholder="8000" />
+            </div>
+            <div class="field">
+              <label>用户名（可选）</label>
+              <input id="cfg-user" type="text" />
+            </div>
+            <div class="field">
+              <label>密码（可选）</label>
+              <input id="cfg-pass" type="password" />
+            </div>
+          </div>
+          <div class="field" style="margin-top: 8px;">
+            <label>直连绕过域名（逗号分隔，内网 IP 段默认自动直连以兼容校内 VPN）</label>
+            <input id="cfg-bypass" type="text" />
+          </div>
+          <div id="cfg-msg" class="muted" style="margin-top: 6px; font-size: 11px;"></div>
+        </div>
+
+        <div class="card" style="margin-top: 10px;">
+          <div class="section-title">
+            <span>代理实时日志</span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input id="log-filter" type="text" placeholder="过滤域名/进程..." style="width: 140px;" />
+              <label style="font-size: 11px; font-weight: 400; display: inline-flex; align-items: center; gap: 3px;">
+                <input id="log-err-only" type="checkbox" /> 仅错误
+              </label>
+              <button id="btn-clear-logs" class="btn" type="button">清空</button>
+            </div>
+          </div>
+          <div id="log-list" class="log-list">
+            <div class="muted">暂无代理连接日志（需通过代理版 Antigravity 启动后才会产生）</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /*__APP_BUNDLE__*/
+  </script>
+</body>
+</html>

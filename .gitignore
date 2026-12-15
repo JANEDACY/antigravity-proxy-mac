@@ -1,4 +1,6 @@
 build/
+plugin/node_modules/
+plugin/dist/
 .DS_Store
 *.o
 *.dylib
